@@ -17,7 +17,7 @@
   "prHourlyLimit": 0,
   "rebaseWhen": "behind-base-branch",
   "minimumReleaseAge": "3 days",
-  "minimumReleaseAgeBehaviour": "assume-old",
+  "minimumReleaseAgeBehaviour": "timestamp-optional",
   "postUpdateOptions": ["gomodTidy"],
   "packageRules": [
     {
