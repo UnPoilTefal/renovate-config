@@ -26,6 +26,7 @@ Fonctionne depuis GitHub (app Mend hébergée) **et** depuis GitLab (Renovate CE
 | Stabilité | `minimumReleaseAge: 3 days` | évite les releases cassées/retirées à chaud (les fixes de sécurité contournent le délai) |
 | Automerge | aucun | tout passe en revue — sur les repos GitOps un merge = déploiement (ArgoCD selfHeal) |
 | Vulnérabilités | `:enableVulnerabilityAlerts`, label `security` | MR immédiate dès qu'une alerte Dependabot est détectée — Renovate bypasse alors lui-même `minimumReleaseAge` et `dependencyDashboardApproval` en interne (comportement documenté de Renovate, pas une règle qu'on écrit ici). Gratuit, aucune licence Mend requise — juste la permission GitHub App à jour (couverte si l'installation est en mode « All repositories »). |
+| Créneau | `schedule: ["* 0-6 * * 1"]` (lundi avant 7 h, Europe/Paris) | les nouvelles PR arrivent en une fois, pour une routine de traitement hebdomadaire plutôt qu'au fil de l'eau (voir plus bas) |
 | Rebase | `rebaseWhen: behind-base-branch` | les projets GitLab sont en merge fast-forward : Renovate maintient ses MRs rebasées donc mergeables |
 | Limites | 6 MRs concurrentes, débit horaire désactivé | un seul gouverneur : le nombre de MRs ouvertes borne déjà les pipelines en vol |
 | Divers | dependency dashboard (issue épinglée), timezone Europe/Paris, label `renovate` | visibilité et cohérence |
@@ -37,6 +38,14 @@ Fonctionne depuis GitHub (app Mend hébergée) **et** depuis GitLab (Renovate CE
 Décisions revues le 2026-07-18 : `group:allNonMajor` retiré (tout-ou-rien au merge, changelogs mélangés — et l'argument runner est tombé depuis que Renovate CE sort les scans de la CI).
 
 Exception pour Go, le 2026-10-04 : les mises à jour non majeures des modules `gomod` sont regroupées. Sur `night-shift`, onze PR en une journée se sont mises en conflit l'une après l'autre sur `go.sum` : chaque merge en rendait d'autres non mergeables, et il fallait attendre le rebase de Renovate puis un nouveau tour de CI, ou les regrouper à la main. Les deux inconvénients relevés le 2026-07-18 valent toujours, mais restent limités aux modules Go. Les alertes de sécurité restent en PR séparées, et les majeures sur approbation.
+
+Créneau hebdomadaire ajouté le 2026-12-21 : au fil de l'eau, le stock était monté à 45 PR, dont la plus ancienne datait d'avril. Renovate ne crée plus de branche que le lundi entre 0 h et 7 h. Trois choses restent hors créneau, toutes par défaut Renovate et sans réglage ici :
+
+- les alertes de sécurité : la valeur par défaut de `vulnerabilityAlerts` contient `schedule: []`, et ses règles sont ajoutées après toutes les autres avec `force`. La doc précise que Renovate ignore toujours `schedule` pour ces alertes ;
+- le rebase des PR déjà ouvertes : `updateNotScheduled` vaut `true` par défaut, donc `rebaseWhen: behind-base-branch` continue de s'appliquer pendant la semaine et permet les fusions en série ;
+- les cases cochées dans le Dependency Dashboard (majors) : la PR est créée au scan suivant, quel que soit le créneau. Le tableau de bord lui-même est mis à jour à chaque scan.
+
+Le créneau suppose qu'un scan a lieu dans la fenêtre : la fréquence de l'app Mend hébergée n'est pas garantie (sept heures devraient couvrir au moins un passage, à vérifier le premier lundi), et côté GitLab, le cron de Renovate CE doit tomber dans la plage.
 
 ## Ce qui reste local aux repos
 
