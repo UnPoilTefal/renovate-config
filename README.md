@@ -24,7 +24,7 @@ Fonctionne depuis GitHub (app Mend hébergée) **et** depuis GitLab (Renovate CE
 | Go | mises à jour non majeures des modules regroupées en une PR, `gomodTidy` | elles modifient toutes `go.sum` : en PR séparées, chaque merge met les autres en conflit (voir plus bas) |
 | Majors | `dependencyDashboardApproval` | MR créée uniquement quand on coche la case dans le Dependency Dashboard — zéro bruit non sollicité |
 | Stabilité | `minimumReleaseAge: 3 days`, `minimumReleaseAgeBehaviour: timestamp-optional` | évite les releases cassées/retirées à chaud (les fixes de sécurité contournent le délai) ; une release sans date de publication (fréquent sur GHCR) est tenue pour stable au lieu d'être bloquée indéfiniment |
-| Automerge | aucun | tout passe en revue — sur les repos GitOps un merge = déploiement (ArgoCD selfHeal) |
+| Automerge | aucun | tout passe en revue — sur les repos GitOps un merge = déploiement (ArgoCD selfHeal). Les dépôts qui ne déploient rien peuvent adopter le preset optionnel `automerge-niveau-a` (voir plus bas) |
 | Vulnérabilités | `:enableVulnerabilityAlerts`, label `security` | MR immédiate dès qu'une alerte Dependabot est détectée — Renovate bypasse alors lui-même `minimumReleaseAge` et `dependencyDashboardApproval` en interne (comportement documenté de Renovate, pas une règle qu'on écrit ici). Gratuit, aucune licence Mend requise — juste la permission GitHub App à jour (couverte si l'installation est en mode « All repositories »). |
 | Créneau | `schedule: ["* 0-6 * * 1"]` (lundi avant 7 h, Europe/Paris) | les nouvelles PR arrivent en une fois, pour une routine de traitement hebdomadaire plutôt qu'au fil de l'eau (voir plus bas) |
 | Rebase | `rebaseWhen: behind-base-branch` | les projets GitLab sont en merge fast-forward : Renovate maintient ses MRs rebasées donc mergeables |
@@ -46,6 +46,30 @@ Créneau hebdomadaire ajouté le 2026-12-21 : au fil de l'eau, le stock était m
 - les cases cochées dans le Dependency Dashboard (majors) : la PR est créée au scan suivant, quel que soit le créneau. Le tableau de bord lui-même est mis à jour à chaque scan.
 
 Le créneau suppose qu'un scan a lieu dans la fenêtre : la fréquence de l'app Mend hébergée n'est pas garantie (sept heures devraient couvrir au moins un passage, à vérifier le premier lundi), et côté GitLab, le cron de Renovate CE doit tomber dans la plage.
+
+## Preset optionnel `automerge-niveau-a`
+
+Le niveau A, c'est tout ce qui ne déploie rien : actions CI, dépendances de développement, libs et outils publiés seulement sur un tag. Ces PR finissent toujours fusionnées au vert sans autre vérification. Un dépôt l'adopte en ajoutant le preset **après** le preset de base :
+
+```json
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "github>UnPoilTefal/renovate-config",
+    "github>UnPoilTefal/renovate-config:automerge-niveau-a"
+  ]
+}
+```
+
+| Réglage | Valeur | Pourquoi |
+|---------|--------|----------|
+| Automerge | `minor`, `patch`, `pin`, `pinDigest`, `digest` | les majors restent sur approbation dans le Dependency Dashboard (`default.json`) et ne sont jamais fusionnées seules |
+| `platformAutomerge` | `false` | c'est Renovate qui fusionne, et seulement quand tous les statuts du commit sont verts, même si le dépôt n'a aucun check requis. Avec la fusion automatique de GitHub, une PR sans check requis serait fusionnée sur-le-champ |
+| `ignoreTests` | `false` (défaut, non surchargé) | aucun statut, aucune fusion : un dépôt sans CI n'a rien à faire de ce preset |
+
+Le preset n'étend pas `default.json` : il ne porte que l'automerge, et le dépôt garde le contrôle de l'ordre.
+
+**Exclure une dépendance** : avec une packageRule `"automerge": false` dans le dépôt, par exemple Talos dans `homelab`. Renovate fusionne les presets de gauche à droite, puis la config du dépôt par-dessus, en concaténant les `packageRules` : celles du dépôt viennent donc après celles du preset, et la dernière règle qui correspond l'emporte. En revanche, `"automerge": false` **à la racine** du `renovate.json` ne suffit pas : les packageRules s'appliquent par-dessus la config de premier niveau, donc la règle du preset gagne. Dans ce cas, retirer le preset de l'`extends`.
 
 ## Ce qui reste local aux repos
 
