@@ -1,0 +1,12 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Preset optionnel UnPoilTefal : automerge des mises à jour non majeures (niveau A, ce qui ne déploie rien), à ajouter après github>UnPoilTefal/renovate-config",
+  "platformAutomerge": false,
+  "packageRules": [
+    {
+      "description": "Niveau A : Renovate fusionne lui-même minor, patch, pin et digest, seulement quand tous les statuts sont verts (ignoreTests reste à false). Les majors restent sur approbation dans le Dependency Dashboard (default.json).",
+      "matchUpdateTypes": ["minor", "patch", "pin", "pinDigest", "digest"],
+      "automerge": true
+    }
+  ]
+}
