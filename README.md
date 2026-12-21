@@ -24,7 +24,7 @@ Fonctionne depuis GitHub (app Mend hébergée) **et** depuis GitLab (Renovate CE
 | Go | mises à jour non majeures des modules regroupées en une PR, `gomodTidy` | elles modifient toutes `go.sum` : en PR séparées, chaque merge met les autres en conflit (voir plus bas) |
 | Majors | `dependencyDashboardApproval` | MR créée uniquement quand on coche la case dans le Dependency Dashboard — zéro bruit non sollicité |
 | Stabilité | `minimumReleaseAge: 3 days` | évite les releases cassées/retirées à chaud (les fixes de sécurité contournent le délai) |
-| Automerge | aucun | tout passe en revue — sur les repos GitOps un merge = déploiement (ArgoCD selfHeal) |
+| Automerge | aucun | tout passe en revue — sur les repos GitOps un merge = déploiement (ArgoCD selfHeal). Les dépôts qui ne déploient rien peuvent adopter le preset optionnel `automerge-niveau-a` (voir plus bas) |
 | Vulnérabilités | `:enableVulnerabilityAlerts`, label `security` | MR immédiate dès qu'une alerte Dependabot est détectée — Renovate bypasse alors lui-même `minimumReleaseAge` et `dependencyDashboardApproval` en interne (comportement documenté de Renovate, pas une règle qu'on écrit ici). Gratuit, aucune licence Mend requise — juste la permission GitHub App à jour (couverte si l'installation est en mode « All repositories »). |
 | Rebase | `rebaseWhen: behind-base-branch` | les projets GitLab sont en merge fast-forward : Renovate maintient ses MRs rebasées donc mergeables |
 | Limites | 6 MRs concurrentes, débit horaire désactivé | un seul gouverneur : le nombre de MRs ouvertes borne déjà les pipelines en vol |
@@ -37,6 +37,30 @@ Fonctionne depuis GitHub (app Mend hébergée) **et** depuis GitLab (Renovate CE
 Décisions revues le 2026-07-18 : `group:allNonMajor` retiré (tout-ou-rien au merge, changelogs mélangés — et l'argument runner est tombé depuis que Renovate CE sort les scans de la CI).
 
 Exception pour Go, le 2026-10-04 : les mises à jour non majeures des modules `gomod` sont regroupées. Sur `night-shift`, onze PR en une journée se sont mises en conflit l'une après l'autre sur `go.sum` : chaque merge en rendait d'autres non mergeables, et il fallait attendre le rebase de Renovate puis un nouveau tour de CI, ou les regrouper à la main. Les deux inconvénients relevés le 2026-07-18 valent toujours, mais restent limités aux modules Go. Les alertes de sécurité restent en PR séparées, et les majeures sur approbation.
+
+## Preset optionnel `automerge-niveau-a`
+
+Le niveau A, c'est tout ce qui ne déploie rien : actions CI, dépendances de développement, libs et outils publiés seulement sur un tag. Ces PR finissent toujours fusionnées au vert sans autre vérification. Un dépôt l'adopte en ajoutant le preset **après** le preset de base :
+
+```json
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "github>UnPoilTefal/renovate-config",
+    "github>UnPoilTefal/renovate-config:automerge-niveau-a"
+  ]
+}
+```
+
+| Réglage | Valeur | Pourquoi |
+|---------|--------|----------|
+| Automerge | `minor`, `patch`, `pin`, `pinDigest`, `digest` | les majors restent sur approbation dans le Dependency Dashboard (`default.json`) et ne sont jamais fusionnées seules |
+| `platformAutomerge` | `false` | c'est Renovate qui fusionne, et seulement quand tous les statuts du commit sont verts, même si le dépôt n'a aucun check requis. Avec la fusion automatique de GitHub, une PR sans check requis serait fusionnée sur-le-champ |
+| `ignoreTests` | `false` (défaut, non surchargé) | aucun statut, aucune fusion : un dépôt sans CI n'a rien à faire de ce preset |
+
+Le preset n'étend pas `default.json` : il ne porte que l'automerge, et le dépôt garde le contrôle de l'ordre.
+
+**Exclure une dépendance** : avec une packageRule `"automerge": false` dans le dépôt, par exemple Talos dans `homelab`. Renovate fusionne les presets de gauche à droite, puis la config du dépôt par-dessus, en concaténant les `packageRules` : celles du dépôt viennent donc après celles du preset, et la dernière règle qui correspond l'emporte. En revanche, `"automerge": false` **à la racine** du `renovate.json` ne suffit pas : les packageRules s'appliquent par-dessus la config de premier niveau, donc la règle du preset gagne. Dans ce cas, retirer le preset de l'`extends`.
 
 ## Ce qui reste local aux repos
 
