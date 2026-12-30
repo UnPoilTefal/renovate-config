@@ -16,7 +16,7 @@
   "schedule": ["* 0-6 * * 1"],
   "prConcurrentLimit": 6,
   "prHourlyLimit": 0,
-  "rebaseWhen": "behind-base-branch",
+  "rebaseWhen": "auto",
   "minimumReleaseAge": "3 days",
   "minimumReleaseAgeBehaviour": "timestamp-optional",
   "postUpdateOptions": ["gomodTidy"],
